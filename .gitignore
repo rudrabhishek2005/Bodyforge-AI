@@ -24,6 +24,7 @@ backend/ml/saved_models/checkpoints/*
 *.zip
 *.tmp
 
-# OS / IDE
+# OS / IDE / Netlify CLI state
+.netlify/
 .DS_Store
 Thumbs.db

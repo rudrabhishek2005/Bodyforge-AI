@@ -1,0 +1,13 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  base = "frontend"
+  publish = "dist"
+  command = "npm run build"
+  environment = { NODE_VERSION = "22" }
+
+# SPA fallback rewrite
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
