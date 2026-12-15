@@ -11,11 +11,15 @@ venv/
 frontend/node_modules/
 frontend/dist/
 
-# Large raw datasets & caches (reproducible via fetch/pipeline scripts)
+# Large raw datasets & training caches (active inference models are tracked for deployment)
 backend/ml/data/
 backend/ml/saved_models/*.joblib
+!backend/ml/saved_models/exercise_classifier.joblib
+!backend/ml/saved_models/form_classifiers.joblib
 backend/ml/saved_models/*.task
-backend/ml/saved_models/checkpoints/
+!backend/ml/saved_models/pose_landmarker_full.task
+backend/ml/saved_models/checkpoints/*
+!backend/ml/saved_models/checkpoints/*_Improved_CNN_BiLSTM_Attn.pt
 *.mp4
 *.zip
 *.tmp

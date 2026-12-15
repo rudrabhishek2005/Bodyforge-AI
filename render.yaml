@@ -1,0 +1,41 @@
+services:
+  # 1. FastAPI + ML Backend Web Service
+  - type: web
+    name: bodyforge-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements-render.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.14
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DISABLE_VIDEO_TRANSFER
+        # Set "true" on Render Free tier (512 MB RAM) to prevent Swin3D-T OOM.
+        # Change to "false" if you upgrade to Render Standard (2 GB+ RAM).
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 2. React + Vite Frontend Static Site
+  - type: web
+    name: bodyforge-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: bodyforge-api
+          property: host

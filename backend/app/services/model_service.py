@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import cv2
@@ -50,6 +50,18 @@ class ModelService:
         self.pose_extractor: BlazePoseExtractor | None = None
         self.transfer_extractor: VideoTransferExtractor | None = None
 
+    @staticmethod
+    def _resolve_checkpoint_path(ckpt_str: str | None, model_dir: Path) -> Path | None:
+        if not ckpt_str:
+            return None
+        p = Path(ckpt_str)
+        if p.exists():
+            return p
+        # Handle Windows/Posix absolute paths recorded during training when deploying on Linux (e.g. Render)
+        name = PureWindowsPath(ckpt_str).name if "\\" in ckpt_str else PurePosixPath(ckpt_str).name
+        candidate = model_dir / "checkpoints" / name
+        return candidate if candidate.exists() else None
+
     def load(self) -> None:
         model_dir = settings.model_dir_path
         ex_path = model_dir / "exercise_classifier.joblib"
@@ -59,28 +71,27 @@ class ModelService:
         self.exercise_dl_bundle = None
         if ex_path.exists():
             self.exercise_bundle = joblib.load(ex_path)
-            if self.exercise_bundle.get("use_dl") and self.exercise_bundle.get("dl_checkpoint"):
-                ckpt_p = Path(self.exercise_bundle["dl_checkpoint"])
-                cls_name = self.exercise_bundle.get("dl_cls_name", "Improved_CNN_BiLSTM_Attn")
-                if ckpt_p.exists() and cls_name in DL_CLS_MAP:
-                    ckpt = torch.load(ckpt_p, map_location="cpu", weights_only=False)
-                    mdl = DL_CLS_MAP[cls_name](ckpt["in_channels"], ckpt["num_classes"]).to(self.device)
-                    mdl.load_state_dict(ckpt["state_dict"])
-                    mdl.eval()
-                    self.exercise_dl_bundle = {
-                        "model": mdl,
-                        "mean": ckpt["mean"],
-                        "std": ckpt["std"],
-                        "device": self.device,
-                    }
+            ckpt_p = self._resolve_checkpoint_path(self.exercise_bundle.get("dl_checkpoint"), model_dir)
+            cls_name = self.exercise_bundle.get("dl_cls_name", "Improved_CNN_BiLSTM_Attn")
+            if self.exercise_bundle.get("use_dl") and ckpt_p is not None and cls_name in DL_CLS_MAP:
+                ckpt = torch.load(ckpt_p, map_location="cpu", weights_only=False)
+                mdl = DL_CLS_MAP[cls_name](ckpt["in_channels"], ckpt["num_classes"]).to(self.device)
+                mdl.load_state_dict(ckpt["state_dict"])
+                mdl.eval()
+                self.exercise_dl_bundle = {
+                    "model": mdl,
+                    "mean": ckpt["mean"],
+                    "std": ckpt["std"],
+                    "device": self.device,
+                }
         if form_path.exists():
             self.form_bundles = joblib.load(form_path)
             self.form_dl_bundles = {}
             for ex, b in self.form_bundles.items():
-                ckpt_str = b.get("dl_expert_checkpoint")
+                ck_p = self._resolve_checkpoint_path(b.get("dl_expert_checkpoint"), model_dir)
                 cls_nm = b.get("dl_expert_cls", "Improved_CNN_BiLSTM_Attn")
-                if ckpt_str and Path(ckpt_str).exists() and cls_nm in DL_CLS_MAP:
-                    ck = torch.load(ckpt_str, map_location="cpu", weights_only=False)
+                if ck_p is not None and cls_nm in DL_CLS_MAP:
+                    ck = torch.load(ck_p, map_location="cpu", weights_only=False)
                     mdl_f = DL_CLS_MAP[cls_nm](ck["in_channels"], ck["num_classes"]).to(self.device)
                     mdl_f.load_state_dict(ck["state_dict"])
                     mdl_f.eval()
@@ -91,13 +102,6 @@ class ModelService:
             self.metrics_report = json.loads(metrics_path.read_text(encoding="utf-8"))
         if self.pose_model_path.exists():
             self.pose_extractor = BlazePoseExtractor(self.pose_model_path)
-
-        has_visual_experts = any(
-            any(exp.startswith("Transfer_") for exp in b.get("selected_experts", []))
-            for b in self.form_bundles.values()
-        )
-        if has_visual_experts and self.transfer_extractor is None:
-            self.transfer_extractor = VideoTransferExtractor(self.device)
 
         self.models_loaded = bool(self.exercise_bundle and len(self.form_bundles) == len(EXERCISES))
 
@@ -203,12 +207,8 @@ class ModelService:
         bundle = self.form_bundles[detected_ex]
         expert_pipes = bundle.get("expert_pipelines", {})
         pose_experts = bundle.get("pose_experts", [])
-        if pose_experts and expert_pipes and detected_ex in self.form_dl_bundles and "Transfer_Swin3D_T" in expert_pipes:
-            if self.transfer_extractor is None:
-                self.transfer_extractor = VideoTransferExtractor(self.device)
-            vis_feats = self.transfer_extractor.extract_all(video_path, lm2d)
+        if pose_experts and expert_pipes and detected_ex in self.form_dl_bundles:
             p_pose = np.mean([expert_pipes[en].predict_proba(feat_vec.reshape(1, -1))[0] for en in pose_experts], axis=0)
-            p_swin = expert_pipes["Transfer_Swin3D_T"].predict_proba(vis_feats["Swin3D_T"].reshape(1, -1))[0]
 
             # Build (96, C) sequence tensor matching data_pipeline.py
             idx_seq = np.arange(len(ex_arr))
@@ -237,7 +237,17 @@ class ModelService:
             p_dl = predict_torch_proba(self.form_dl_bundles[detected_ex], ex_seq[np.newaxis, :, :])[0]
 
             w = bundle.get("weights", {"pose": 0.50, "dl": 0.25, "swin": 0.25})
-            probs = w["pose"] * p_pose + w["dl"] * p_dl + w["swin"] * p_swin
+            use_swin = (not settings.DISABLE_VIDEO_TRANSFER) and ("Transfer_Swin3D_T" in expert_pipes)
+            if use_swin:
+                if self.transfer_extractor is None:
+                    self.transfer_extractor = VideoTransferExtractor(self.device, lazy=True)
+                swin_feat = self.transfer_extractor.extract_swin_only(video_path, lm2d)
+                p_swin = expert_pipes["Transfer_Swin3D_T"].predict_proba(swin_feat.reshape(1, -1))[0]
+                probs = w["pose"] * p_pose + w["dl"] * p_dl + w["swin"] * p_swin
+            else:
+                wp, wd = float(w.get("pose", 0.50)), float(w.get("dl", 0.25))
+                denom = max(wp + wd, 1e-6)
+                probs = (wp / denom) * p_pose + (wd / denom) * p_dl
         else:
             probs = bundle["pipeline"].predict_proba(feat_vec.reshape(1, -1))[0]
         thr = float(bundle.get("threshold", 0.50))

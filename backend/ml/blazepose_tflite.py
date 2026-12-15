@@ -59,14 +59,24 @@ class BlazePoseExtractor:
     def _ensure_tflite(self) -> None:
         if self._det_interp is not None:
             return
-        import tensorflow as tf
+        Interpreter = None
+        for mod_name in ("ai_edge_litert.interpreter", "tflite_runtime.interpreter"):
+            try:
+                mod = __import__(mod_name, fromlist=["Interpreter"])
+                Interpreter = mod.Interpreter
+                break
+            except ImportError:
+                pass
+        if Interpreter is None:
+            import tensorflow as tf
+            Interpreter = tf.lite.Interpreter
 
         with zipfile.ZipFile(self.task_path) as z:
             det_bytes = z.read("pose_detector.tflite")
             lm_bytes = z.read("pose_landmarks_detector.tflite")
-        self._det_interp = tf.lite.Interpreter(model_content=det_bytes)
+        self._det_interp = Interpreter(model_content=det_bytes)
         self._det_interp.allocate_tensors()
-        self._lm_interp = tf.lite.Interpreter(model_content=lm_bytes)
+        self._lm_interp = Interpreter(model_content=lm_bytes)
         self._lm_interp.allocate_tensors()
 
     def _detect_roi(self, rgb_pad: np.ndarray) -> tuple[float, float, float, float, float] | None:

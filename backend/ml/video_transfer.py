@@ -29,28 +29,13 @@ def person_bbox_from_landmarks(lm2d: np.ndarray) -> tuple[float, float, float, f
 class VideoTransferExtractor:
     """Extracts R3D-18, MobileNetV3, person-cropped R(2+1)D-18, ResNet34, Motion-Diff R3D, and Swin3D-T."""
 
-    def __init__(self, device: torch.device | None = None) -> None:
+    def __init__(self, device: torch.device | None = None, lazy: bool = True) -> None:
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-        r3d = VM.r3d_18(weights=VM.R3D_18_Weights.DEFAULT)
-        r3d.fc = torch.nn.Identity()
-        self.r3d = r3d.to(self.device).eval()
-
-        mnet = IM.mobilenet_v3_small(weights=IM.MobileNet_V3_Small_Weights.DEFAULT)
-        mnet.classifier = torch.nn.Identity()
-        self.mnet = mnet.to(self.device).eval()
-
-        r2p1 = VM.r2plus1d_18(weights=VM.R2Plus1D_18_Weights.DEFAULT)
-        r2p1.fc = torch.nn.Identity()
-        self.r2p1 = r2p1.to(self.device).eval()
-
-        res34 = IM.resnet34(weights=IM.ResNet34_Weights.DEFAULT)
-        res34.fc = torch.nn.Identity()
-        self.res34 = res34.to(self.device).eval()
-
-        swin = VM.swin3d_t(weights=VM.Swin3D_T_Weights.KINETICS400_V1)
-        swin.head = torch.nn.Identity()
-        self.swin = swin.to(self.device).eval()
+        self._r3d = None
+        self._mnet = None
+        self._r2p1 = None
+        self._res34 = None
+        self._swin = None
 
         self.mean_v = torch.tensor([0.43216, 0.394666, 0.37645], device=self.device).view(1, 3, 1, 1, 1)
         self.std_v = torch.tensor([0.22803, 0.22145, 0.216989], device=self.device).view(1, 3, 1, 1, 1)
@@ -58,6 +43,89 @@ class VideoTransferExtractor:
         self.std_i = torch.tensor([0.229, 0.224, 0.225], device=self.device).view(1, 3, 1, 1)
         self.mean_sw = torch.tensor([0.485, 0.456, 0.406], device=self.device).view(1, 3, 1, 1, 1)
         self.std_sw = torch.tensor([0.229, 0.224, 0.225], device=self.device).view(1, 3, 1, 1, 1)
+
+        if not lazy:
+            _ = (self.r3d, self.mnet, self.r2p1, self.res34, self.swin)
+
+    @property
+    def r3d(self):
+        if self._r3d is None:
+            m = VM.r3d_18(weights=VM.R3D_18_Weights.DEFAULT)
+            m.fc = torch.nn.Identity()
+            self._r3d = m.to(self.device).eval()
+        return self._r3d
+
+    @property
+    def mnet(self):
+        if self._mnet is None:
+            m = IM.mobilenet_v3_small(weights=IM.MobileNet_V3_Small_Weights.DEFAULT)
+            m.classifier = torch.nn.Identity()
+            self._mnet = m.to(self.device).eval()
+        return self._mnet
+
+    @property
+    def r2p1(self):
+        if self._r2p1 is None:
+            m = VM.r2plus1d_18(weights=VM.R2Plus1D_18_Weights.DEFAULT)
+            m.fc = torch.nn.Identity()
+            self._r2p1 = m.to(self.device).eval()
+        return self._r2p1
+
+    @property
+    def res34(self):
+        if self._res34 is None:
+            m = IM.resnet34(weights=IM.ResNet34_Weights.DEFAULT)
+            m.fc = torch.nn.Identity()
+            self._res34 = m.to(self.device).eval()
+        return self._res34
+
+    @property
+    def swin(self):
+        if self._swin is None:
+            m = VM.swin3d_t(weights=VM.Swin3D_T_Weights.KINETICS400_V1)
+            m.head = torch.nn.Identity()
+            self._swin = m.to(self.device).eval()
+        return self._swin
+
+    def extract_swin_only(self, video_path: Path, lm2d: np.ndarray) -> np.ndarray:
+        """Lightweight single-backbone Swin3D-T feature extraction (1536 dims) for production inference."""
+        x1n, y1n, x2n, y2n = person_bbox_from_landmarks(lm2d)
+        cap = cv2.VideoCapture(str(video_path))
+        nf = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 60
+        target_idxs = set(np.linspace(0, max(nf - 1, 0), 32).round().astype(int).tolist())
+        max_ix = max(target_idxs) if target_idxs else 0
+
+        crop_rgb = []
+        fi = -1
+        while cap.grab():
+            fi += 1
+            if fi in target_idxs:
+                ok, bgr = cap.retrieve()
+                if ok and bgr is not None:
+                    h, w = bgr.shape[:2]
+                    px1, py1 = max(0, int(x1n * w)), max(0, int(y1n * h))
+                    px2, py2 = min(w, max(px1 + 16, int(x2n * w))), min(h, max(py1 + 16, int(y2n * h)))
+                    c = bgr[py1:py2, px1:px2]
+                    ch, cw = c.shape[:2]
+                    sd = max(ch, cw)
+                    sq = cv2.copyMakeBorder(
+                        c, (sd - ch) // 2, sd - ch - (sd - ch) // 2,
+                        (sd - cw) // 2, sd - cw - (sd - cw) // 2, cv2.BORDER_CONSTANT,
+                    )
+                    crop_rgb.append(cv2.resize(cv2.cvtColor(sq, cv2.COLOR_BGR2RGB), (224, 224)))
+            if fi >= max_ix:
+                break
+        cap.release()
+
+        while len(crop_rgb) < 32:
+            crop_rgb.append(crop_rgb[-1] if crop_rgb else np.zeros((224, 224, 3), dtype=np.uint8))
+
+        arr_c = np.stack(crop_rgb[:32]).astype(np.float32) / 255.0
+        with torch.no_grad():
+            tsw = torch.from_numpy(arr_c).to(self.device).permute(3, 0, 1, 2)  # (3, 32, 224, 224)
+            csw = (torch.stack([tsw[:, 0:16], tsw[:, 16:32]]) - self.mean_sw) / self.std_sw
+            esw = self.swin(csw)
+            return torch.cat([esw.mean(0), esw.std(0)]).cpu().numpy().astype(np.float32)
 
     def extract_all(self, video_path: Path, lm2d: np.ndarray) -> dict[str, np.ndarray]:
         """Return modality dict: R3D_MNet (2176), Crop_R2P1_Res34 (2048), Motion_R3D (1024), Swin3D_T (1536)."""

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "ml/data/uploads"
     POSE_MODEL_PATH: str = "ml/saved_models/pose_landmarker_full.task"
     MAX_UPLOAD_MB: int = 100
+    DISABLE_VIDEO_TRANSFER: bool = False
     LOG_LEVEL: str = "INFO"
 
     model_config = SettingsConfigDict(
