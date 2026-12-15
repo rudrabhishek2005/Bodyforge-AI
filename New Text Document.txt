@@ -1,0 +1,63 @@
+Title: Multi-Exercise Assessment Based on Human Pose Estimation and Relative Phase for Real-Time Remote Exercise System
+
+Dataset: Multi- https://data.mendeley.com/datasets/kgbb3yn47p/3
+
+Here We Are Detecting:
+
+Exercise Recognition
+
+Bicep Curl
+- Push-up
+
+- body weight Squat
+-
+
+Exercise Form Classification
+
+- Good Form
+- Bad Form
+
+Algorithms:
+
+- MediaPipe Pose Estimation
+- CNN
+- LSTM
+- CNN-LSTM
+- Random Forest
+- SVM
+
+Technologies:
+
+- Front-End: HTML, CSS, JavaScript
+- Back-End: Python
+- Framework: Flask
+
+Web Application
+
+User
+
+- Register
+- Login
+- Home
+- Dashboard
+- Upload Exercise Video
+- Select Exercise
+- Model Evaluation
+- Prediction
+- Input: Exercise Video (MP4)
+- Output:
+- Detected Exercise Category
+- Exercise Form (Good / Bad)
+- Camera View
+- Prediction Confidence
+- Pose Visualization
+- History
+- About
+- Logout
+
+
+My project is Body Forge, an AI-based exercise form assessment system. I need pose detection and correct/incorrect form classification for three exercises: bodyweight squats, standard push-ups, and standing alternating dumbbell biceps curls.
+
+For my first conference paper, I am focusing on exercise form detection. For my second conference paper, I want to extend the same system by adding automatic repetition counting for all three exercises.
+
+My main requirement is to train reliable models and achieve good accuracy, preferably above 90+

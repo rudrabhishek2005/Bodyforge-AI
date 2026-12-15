@@ -1,0 +1,56 @@
+{
+  "total_clips_downloaded": 412,
+  "assessed_clips": 412,
+  "overall_pose_coverage": 0.9833,
+  "class_counts": {
+    "good": {
+      "biceps-curl": 68,
+      "bodyweight-squat": 70,
+      "push-up": 68
+    },
+    "incorrect": {
+      "biceps-curl": 68,
+      "bodyweight-squat": 70,
+      "push-up": 68
+    }
+  },
+  "split_counts": {
+    "test": {
+      "biceps-curl": 20,
+      "bodyweight-squat": 24,
+      "push-up": 24
+    },
+    "train": {
+      "biceps-curl": 92,
+      "bodyweight-squat": 92,
+      "push-up": 90
+    },
+    "validation": {
+      "biceps-curl": 24,
+      "bodyweight-squat": 24,
+      "push-up": 22
+    }
+  },
+  "view_counts": {
+    "diagonal": {
+      "biceps-curl": 48,
+      "bodyweight-squat": 48,
+      "push-up": 48
+    },
+    "front": {
+      "biceps-curl": 48,
+      "bodyweight-squat": 50,
+      "push-up": 46
+    },
+    "side": {
+      "biceps-curl": 40,
+      "bodyweight-squat": 42,
+      "push-up": 42
+    }
+  },
+  "missing_feature_fraction": {
+    "bodyweight-squat": 0.0001,
+    "push-up": 0.001,
+    "biceps-curl": 0.0176
+  }
+}

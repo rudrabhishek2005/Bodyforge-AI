@@ -1,0 +1,25 @@
+# Environments & secrets
+.env
+*.env
+!backend/.env.example
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Large raw datasets & caches (reproducible via fetch/pipeline scripts)
+backend/ml/data/
+backend/ml/saved_models/*.joblib
+backend/ml/saved_models/*.task
+backend/ml/saved_models/checkpoints/
+*.mp4
+*.zip
+*.tmp
+
+# OS / IDE
+.DS_Store
+Thumbs.db

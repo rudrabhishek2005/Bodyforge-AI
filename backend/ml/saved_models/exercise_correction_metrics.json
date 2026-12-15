@@ -1,0 +1,539 @@
+{
+  "tasks": {
+    "bicep": {
+      "task": "MediaPipe Biceps Curl Form",
+      "best_model": "Biomech_Top3_Ensemble",
+      "top3_members": [
+        "ExtraTrees",
+        "PyTorch_PoseMLP",
+        "RandomForest"
+      ],
+      "class_names": [
+        "correct",
+        "lean_back_error"
+      ],
+      "train_samples": 13066,
+      "val_samples": 2306,
+      "test_samples": 604,
+      "train_accuracy": 0.9999,
+      "val_accuracy": 0.9974,
+      "test_accuracy": 0.995,
+      "precision": 0.9956,
+      "recall": 0.9943,
+      "f1": 0.995,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          339,
+          0
+        ],
+        [
+          3,
+          262
+        ]
+      ],
+      "classification_report": {
+        "correct": {
+          "precision": 0.9912280701754386,
+          "recall": 1.0,
+          "f1-score": 0.9955947136563876,
+          "support": 339.0
+        },
+        "lean_back_error": {
+          "precision": 1.0,
+          "recall": 0.9886792452830189,
+          "f1-score": 0.9943074003795066,
+          "support": 265.0
+        },
+        "accuracy": 0.9950331125827815,
+        "macro avg": {
+          "precision": 0.9956140350877193,
+          "recall": 0.9943396226415094,
+          "f1-score": 0.9949510570179472,
+          "support": 604.0
+        },
+        "weighted avg": {
+          "precision": 0.9950766817706519,
+          "recall": 0.9950331125827815,
+          "f1-score": 0.995029915612723,
+          "support": 604.0
+        }
+      },
+      "top_drivers": [
+        {
+          "feature": "torso_lean_tilt",
+          "importance": 0.1793
+        },
+        {
+          "feature": "left_shoulder_y",
+          "importance": 0.1031
+        },
+        {
+          "feature": "right_shoulder_y",
+          "importance": 0.0942
+        },
+        {
+          "feature": "left_upper_arm_tilt",
+          "importance": 0.0688
+        },
+        {
+          "feature": "right_upper_arm_tilt",
+          "importance": 0.06
+        },
+        {
+          "feature": "nose_hip_horiz_offset",
+          "importance": 0.0336
+        },
+        {
+          "feature": "left_elbow_y",
+          "importance": 0.0322
+        },
+        {
+          "feature": "nose_y",
+          "importance": 0.029
+        },
+        {
+          "feature": "left_shoulder_x",
+          "importance": 0.0269
+        },
+        {
+          "feature": "right_elbow_y",
+          "importance": 0.0268
+        }
+      ],
+      "plot_file": "ec_bicep_eval.png"
+    },
+    "plank": {
+      "task": "MediaPipe Plank Core Form",
+      "best_model": "Biomech_Top3_Ensemble",
+      "top3_members": [
+        "PyTorch_PoseMLP",
+        "ExtraTrees",
+        "LogisticRegression"
+      ],
+      "class_names": [
+        "correct",
+        "high_back",
+        "low_back"
+      ],
+      "train_samples": 24242,
+      "val_samples": 4278,
+      "test_samples": 710,
+      "train_accuracy": 0.9998,
+      "val_accuracy": 0.9998,
+      "test_accuracy": 0.9944,
+      "precision": 0.9944,
+      "recall": 0.9944,
+      "f1": 0.9944,
+      "roc_auc": 0.9998,
+      "confusion_matrix": [
+        [
+          234,
+          0,
+          0
+        ],
+        [
+          1,
+          239,
+          1
+        ],
+        [
+          2,
+          0,
+          233
+        ]
+      ],
+      "classification_report": {
+        "correct": {
+          "precision": 0.9873417721518988,
+          "recall": 1.0,
+          "f1-score": 0.9936305732484076,
+          "support": 234.0
+        },
+        "high_back": {
+          "precision": 1.0,
+          "recall": 0.991701244813278,
+          "f1-score": 0.9958333333333333,
+          "support": 241.0
+        },
+        "low_back": {
+          "precision": 0.9957264957264957,
+          "recall": 0.9914893617021276,
+          "f1-score": 0.9936034115138592,
+          "support": 235.0
+        },
+        "accuracy": 0.9943661971830986,
+        "macro avg": {
+          "precision": 0.9943560892927982,
+          "recall": 0.9943968688384685,
+          "f1-score": 0.9943557726985334,
+          "support": 710.0
+        },
+        "weighted avg": {
+          "precision": 0.9944136636327757,
+          "recall": 0.9943661971830986,
+          "f1-score": 0.9943692805341092,
+          "support": 710.0
+        }
+      },
+      "top_drivers": [
+        {
+          "feature": "upper_torso_tilt",
+          "importance": 0.1012
+        },
+        {
+          "feature": "lower_body_tilt",
+          "importance": 0.0978
+        },
+        {
+          "feature": "right_shldr_hip_angle",
+          "importance": 0.0956
+        },
+        {
+          "feature": "left_shldr_hip_angle",
+          "importance": 0.0937
+        },
+        {
+          "feature": "abs_hip_sag_offset",
+          "importance": 0.0686
+        },
+        {
+          "feature": "left_body_line_angle",
+          "importance": 0.0614
+        },
+        {
+          "feature": "right_body_line_angle",
+          "importance": 0.0458
+        },
+        {
+          "feature": "left_hip_y",
+          "importance": 0.0285
+        },
+        {
+          "feature": "right_hip_y",
+          "importance": 0.0249
+        },
+        {
+          "feature": "signed_hip_sag_offset",
+          "importance": 0.0232
+        }
+      ],
+      "plot_file": "ec_plank_eval.png"
+    },
+    "lunge": {
+      "task": "MediaPipe Lunge Form",
+      "best_model": "Biomech_Top3_Ensemble",
+      "top3_members": [
+        "ExtraTrees",
+        "RandomForest",
+        "PyTorch_PoseMLP"
+      ],
+      "class_names": [
+        "correct",
+        "knee_over_toe"
+      ],
+      "train_samples": 15220,
+      "val_samples": 2687,
+      "test_samples": 1107,
+      "train_accuracy": 1.0,
+      "val_accuracy": 1.0,
+      "test_accuracy": 0.9639,
+      "precision": 0.9657,
+      "recall": 0.9643,
+      "f1": 0.9639,
+      "roc_auc": 0.9979,
+      "confusion_matrix": [
+        [
+          545,
+          1
+        ],
+        [
+          39,
+          522
+        ]
+      ],
+      "classification_report": {
+        "correct": {
+          "precision": 0.9332191780821918,
+          "recall": 0.9981684981684982,
+          "f1-score": 0.9646017699115044,
+          "support": 546.0
+        },
+        "knee_over_toe": {
+          "precision": 0.9980879541108987,
+          "recall": 0.93048128342246,
+          "f1-score": 0.9630996309963099,
+          "support": 561.0
+        },
+        "accuracy": 0.96386630532972,
+        "macro avg": {
+          "precision": 0.9656535660965453,
+          "recall": 0.9643248907954791,
+          "f1-score": 0.9638507004539072,
+          "support": 1107.0
+        },
+        "weighted avg": {
+          "precision": 0.9660930564490432,
+          "recall": 0.96386630532972,
+          "f1-score": 0.9638405233609858,
+          "support": 1107.0
+        }
+      },
+      "top_drivers": [
+        {
+          "feature": "torso_upright_tilt",
+          "importance": 0.2032
+        },
+        {
+          "feature": "left_shoulder_x",
+          "importance": 0.0518
+        },
+        {
+          "feature": "nose_x",
+          "importance": 0.0515
+        },
+        {
+          "feature": "nose_y",
+          "importance": 0.0499
+        },
+        {
+          "feature": "right_shoulder_x",
+          "importance": 0.044
+        },
+        {
+          "feature": "abs_left_knee_over_ankle",
+          "importance": 0.0339
+        },
+        {
+          "feature": "right_heel_v",
+          "importance": 0.0322
+        },
+        {
+          "feature": "abs_right_knee_over_ankle",
+          "importance": 0.0316
+        },
+        {
+          "feature": "right_hip_y",
+          "importance": 0.0211
+        },
+        {
+          "feature": "right_knee_over_ankle_x",
+          "importance": 0.0197
+        }
+      ],
+      "plot_file": "ec_lunge_eval.png"
+    }
+  },
+  "comparisons": [
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "ExtraTrees",
+      "accuracy": 0.995,
+      "precision": 0.9956,
+      "recall": 0.9943,
+      "f1": 0.995,
+      "roc_auc": 1.0,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "RandomForest",
+      "accuracy": 0.9934,
+      "precision": 0.9942,
+      "recall": 0.9925,
+      "f1": 0.9933,
+      "roc_auc": 0.9999,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "XGBoost",
+      "accuracy": 0.995,
+      "precision": 0.9956,
+      "recall": 0.9943,
+      "f1": 0.995,
+      "roc_auc": 1.0,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "LightGBM",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "LogisticRegression",
+      "accuracy": 0.9487,
+      "precision": 0.9581,
+      "recall": 0.9415,
+      "f1": 0.9471,
+      "roc_auc": 0.9985,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "PyTorch_PoseMLP",
+      "accuracy": 0.9901,
+      "precision": 0.9903,
+      "recall": 0.9895,
+      "f1": 0.9899,
+      "roc_auc": 0.9997,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Biceps Curl Form",
+      "model": "Biomech_Top3_Ensemble",
+      "accuracy": 0.995,
+      "precision": 0.9956,
+      "recall": 0.9943,
+      "f1": 0.995,
+      "roc_auc": 1.0,
+      "selected": true
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "ExtraTrees",
+      "accuracy": 0.9958,
+      "precision": 0.9958,
+      "recall": 0.9958,
+      "f1": 0.9958,
+      "roc_auc": 0.9998,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "RandomForest",
+      "accuracy": 0.9944,
+      "precision": 0.9944,
+      "recall": 0.9944,
+      "f1": 0.9944,
+      "roc_auc": 0.9996,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "XGBoost",
+      "accuracy": 0.9972,
+      "precision": 0.9972,
+      "recall": 0.9972,
+      "f1": 0.9972,
+      "roc_auc": 0.9997,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "LightGBM",
+      "accuracy": 0.9831,
+      "precision": 0.9836,
+      "recall": 0.983,
+      "f1": 0.983,
+      "roc_auc": 0.9998,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "LogisticRegression",
+      "accuracy": 0.9944,
+      "precision": 0.9944,
+      "recall": 0.9944,
+      "f1": 0.9944,
+      "roc_auc": 0.9994,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "PyTorch_PoseMLP",
+      "accuracy": 0.9944,
+      "precision": 0.9944,
+      "recall": 0.9944,
+      "f1": 0.9944,
+      "roc_auc": 0.9999,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Plank Core Form",
+      "model": "Biomech_Top3_Ensemble",
+      "accuracy": 0.9944,
+      "precision": 0.9944,
+      "recall": 0.9944,
+      "f1": 0.9944,
+      "roc_auc": 0.9998,
+      "selected": true
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "ExtraTrees",
+      "accuracy": 0.9377,
+      "precision": 0.9432,
+      "recall": 0.9385,
+      "f1": 0.9375,
+      "roc_auc": 0.9945,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "RandomForest",
+      "accuracy": 0.981,
+      "precision": 0.981,
+      "recall": 0.9811,
+      "f1": 0.981,
+      "roc_auc": 0.9968,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "XGBoost",
+      "accuracy": 0.9991,
+      "precision": 0.9991,
+      "recall": 0.9991,
+      "f1": 0.9991,
+      "roc_auc": 0.9988,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "LightGBM",
+      "accuracy": 0.9982,
+      "precision": 0.9982,
+      "recall": 0.9982,
+      "f1": 0.9982,
+      "roc_auc": 0.9988,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "LogisticRegression",
+      "accuracy": 0.9874,
+      "precision": 0.9874,
+      "recall": 0.9875,
+      "f1": 0.9874,
+      "roc_auc": 0.9988,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "PyTorch_PoseMLP",
+      "accuracy": 0.9639,
+      "precision": 0.9657,
+      "recall": 0.9643,
+      "f1": 0.9639,
+      "roc_auc": 0.9986,
+      "selected": false
+    },
+    {
+      "task": "MediaPipe Lunge Form",
+      "model": "Biomech_Top3_Ensemble",
+      "accuracy": 0.9639,
+      "precision": 0.9657,
+      "recall": 0.9643,
+      "f1": 0.9639,
+      "roc_auc": 0.9979,
+      "selected": true
+    }
+  ]
+}

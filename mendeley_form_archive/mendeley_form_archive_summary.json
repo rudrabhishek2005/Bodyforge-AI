@@ -1,0 +1,17 @@
+{
+  "bodyweight-squat": {
+    "best_model": "Hybrid_3Mod_Ensemble",
+    "participant_grouped_cv_acc": 0.6904,
+    "participant_grouped_cv_auc": 0.7855
+  },
+  "push-up": {
+    "best_model": "Hybrid_3Mod_Ensemble",
+    "participant_grouped_cv_acc": 0.6572,
+    "participant_grouped_cv_auc": 0.7131
+  },
+  "biceps-curl": {
+    "best_model": "Hybrid_3Mod_Ensemble",
+    "participant_grouped_cv_acc": 0.5962,
+    "participant_grouped_cv_auc": 0.6985
+  }
+}

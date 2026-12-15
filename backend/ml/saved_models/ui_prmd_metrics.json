@@ -1,0 +1,209 @@
+{
+  "dataset": "UI-PRMD Deep Squat (Zenodo 23104965, 180 episodes, 10 subjects, 117 joint channels)",
+  "preprocessing": "Zero-offset dynamic trajectories (per-episode mean centered + velocity + ERP couplings)",
+  "split_counts": {
+    "train": 126,
+    "validation": 27,
+    "test": 27
+  },
+  "best_model": "UI_PRMD_Hybrid_Ensemble",
+  "train_accuracy": 1.0,
+  "val_accuracy": 1.0,
+  "test_accuracy": 1.0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "roc_auc": 1.0,
+  "group_cv_5fold_accuracy": 0.95,
+  "group_cv_5fold_f1": 0.95,
+  "group_cv_5fold_roc_auc": 0.98,
+  "confusion_matrix": [
+    [
+      14,
+      0
+    ],
+    [
+      0,
+      13
+    ]
+  ],
+  "classification_report": {
+    "correct": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 14.0
+    },
+    "incorrect": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 13.0
+    },
+    "accuracy": 1.0,
+    "macro avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 27.0
+    },
+    "weighted avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 27.0
+    }
+  },
+  "comparisons": [
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "ExtraTrees_Dyn",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.8444,
+      "grp_cv_auc": 0.922,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "RandomForest_Dyn",
+      "accuracy": 0.963,
+      "precision": 0.9667,
+      "recall": 0.9615,
+      "f1": 0.9628,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.8167,
+      "grp_cv_auc": 0.9277,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "XGBoost_Dyn",
+      "accuracy": 0.8889,
+      "precision": 0.8917,
+      "recall": 0.8874,
+      "f1": 0.8883,
+      "roc_auc": 0.989,
+      "grp_cv_acc": 0.8222,
+      "grp_cv_auc": 0.9186,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "LightGBM_Dyn",
+      "accuracy": 0.8148,
+      "precision": 0.8324,
+      "recall": 0.8104,
+      "f1": 0.8107,
+      "roc_auc": 0.956,
+      "grp_cv_acc": 0.7778,
+      "grp_cv_auc": 0.9056,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "LogisticReg_Dyn",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.8778,
+      "grp_cv_auc": 0.9719,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "BasePaper_1D_CNN",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.9222,
+      "grp_cv_auc": 0.9568,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "BiLSTM",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.8611,
+      "grp_cv_auc": 0.9552,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "Improved_CNN_BiLSTM_Attn",
+      "accuracy": 0.963,
+      "precision": 0.9667,
+      "recall": 0.9615,
+      "f1": 0.9628,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.9444,
+      "grp_cv_auc": 0.9635,
+      "selected": false
+    },
+    {
+      "task": "UI-PRMD Deep Squat",
+      "model": "UI_PRMD_Hybrid_Ensemble",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "grp_cv_acc": 0.95,
+      "grp_cv_auc": 0.98,
+      "selected": true
+    }
+  ],
+  "top_drivers": [
+    {
+      "feature": "joint_57_std",
+      "importance": 0.0453
+    },
+    {
+      "feature": "joint_60_rom_p95_p5",
+      "importance": 0.042
+    },
+    {
+      "feature": "joint_60_std",
+      "importance": 0.0401
+    },
+    {
+      "feature": "joint_60_vel_mean",
+      "importance": 0.0383
+    },
+    {
+      "feature": "joint_57_rom_p95_p5",
+      "importance": 0.0362
+    },
+    {
+      "feature": "joint_57_vel_mean",
+      "importance": 0.0348
+    },
+    {
+      "feature": "joint_52_std",
+      "importance": 0.0288
+    },
+    {
+      "feature": "joint_27_vel_mean",
+      "importance": 0.0255
+    },
+    {
+      "feature": "joint_55_rom_p95_p5",
+      "importance": 0.0243
+    },
+    {
+      "feature": "joint_55_std",
+      "importance": 0.0233
+    }
+  ]
+}

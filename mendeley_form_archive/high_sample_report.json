@@ -1,0 +1,119 @@
+[
+  {
+    "exercise": "bodyweight-squat",
+    "total_samples": 6703,
+    "unique_clips": 140,
+    "repeats_x_folds": "2x5 GroupKFold(participant)",
+    "mean_threshold": 0.47,
+    "window_level_accuracy": 0.6644,
+    "clip_accuracy": 0.6821,
+    "clip_precision": 0.6829,
+    "clip_recall": 0.6821,
+    "clip_f1": 0.6818,
+    "clip_auc": 0.7346,
+    "confusion_matrix": [
+      [
+        91,
+        49
+      ],
+      [
+        40,
+        100
+      ]
+    ],
+    "base_model_clip_aucs": {
+      "Win_ExtraTrees": 0.7541,
+      "Win_XGBoost": 0.7366,
+      "Win_LightGBM": 0.7299,
+      "Clip_ExtraTrees": 0.7533,
+      "Clip_LogReg": 0.6964,
+      "CNN_BiLSTM": 0.6394
+    },
+    "base_model_clip_accs": {
+      "Win_ExtraTrees": 0.7036,
+      "Win_XGBoost": 0.6679,
+      "Win_LightGBM": 0.65,
+      "Clip_ExtraTrees": 0.6857,
+      "Clip_LogReg": 0.6536,
+      "CNN_BiLSTM": 0.6179
+    }
+  },
+  {
+    "exercise": "push-up",
+    "total_samples": 4981,
+    "unique_clips": 136,
+    "repeats_x_folds": "2x5 GroupKFold(participant)",
+    "mean_threshold": 0.472,
+    "window_level_accuracy": 0.6452,
+    "clip_accuracy": 0.636,
+    "clip_precision": 0.6416,
+    "clip_recall": 0.636,
+    "clip_f1": 0.6324,
+    "clip_auc": 0.7211,
+    "confusion_matrix": [
+      [
+        73,
+        63
+      ],
+      [
+        36,
+        100
+      ]
+    ],
+    "base_model_clip_aucs": {
+      "Win_ExtraTrees": 0.7122,
+      "Win_XGBoost": 0.7342,
+      "Win_LightGBM": 0.7374,
+      "Clip_ExtraTrees": 0.6976,
+      "Clip_LogReg": 0.6501,
+      "CNN_BiLSTM": 0.5823
+    },
+    "base_model_clip_accs": {
+      "Win_ExtraTrees": 0.6581,
+      "Win_XGBoost": 0.6654,
+      "Win_LightGBM": 0.6691,
+      "Clip_ExtraTrees": 0.6875,
+      "Clip_LogReg": 0.636,
+      "CNN_BiLSTM": 0.5846
+    }
+  },
+  {
+    "exercise": "biceps-curl",
+    "total_samples": 6243,
+    "unique_clips": 136,
+    "repeats_x_folds": "2x5 GroupKFold(participant)",
+    "mean_threshold": 0.515,
+    "window_level_accuracy": 0.5795,
+    "clip_accuracy": 0.5919,
+    "clip_precision": 0.5963,
+    "clip_recall": 0.5919,
+    "clip_f1": 0.5872,
+    "clip_auc": 0.6406,
+    "confusion_matrix": [
+      [
+        95,
+        41
+      ],
+      [
+        70,
+        66
+      ]
+    ],
+    "base_model_clip_aucs": {
+      "Win_ExtraTrees": 0.6837,
+      "Win_XGBoost": 0.6556,
+      "Win_LightGBM": 0.6373,
+      "Clip_ExtraTrees": 0.6485,
+      "Clip_LogReg": 0.6376,
+      "CNN_BiLSTM": 0.6168
+    },
+    "base_model_clip_accs": {
+      "Win_ExtraTrees": 0.6176,
+      "Win_XGBoost": 0.614,
+      "Win_LightGBM": 0.5956,
+      "Clip_ExtraTrees": 0.5772,
+      "Clip_LogReg": 0.5846,
+      "CNN_BiLSTM": 0.5699
+    }
+  }
+]
