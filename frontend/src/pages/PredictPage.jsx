@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
-import { Upload, Activity, CheckCircle2, AlertTriangle, Loader2, Sparkles, SlidersHorizontal, Download } from 'lucide-react';
+import { Upload, Video, Activity, CheckCircle2, AlertTriangle, Loader2, Sparkles, SlidersHorizontal, Download } from 'lucide-react';
 import { predictVideo, predictFeatures } from '../services/api';
 import { LineChart, PhasePortraitChart } from '../components/Charts';
+import LiveCameraPanel from '../components/LiveCameraPanel';
 
 const EXERCISE_OPTIONS = [
   { value: '', label: 'Auto-Detect Exercise (Recommended)' },
@@ -11,6 +12,7 @@ const EXERCISE_OPTIONS = [
 ];
 
 export default function PredictPage({ metrics }) {
+  const [inputMode, setInputMode] = useState('upload'); // 'upload' | 'camera'
   const [file, setFile] = useState(null);
   const [exercise, setExercise] = useState('');
   const [dragActive, setDragActive] = useState(false);
@@ -27,22 +29,26 @@ export default function PredictPage({ metrics }) {
     setError('');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!file) {
+  const runVideoAnalysis = async (videoFile) => {
+    if (!videoFile) {
       setError('Please select or drop an exercise video (.mp4, .mov, .avi, .webm) first.');
       return;
     }
     setLoading(true);
     setError('');
     try {
-      const data = await predictVideo(file, exercise);
+      const data = await predictVideo(videoFile, exercise);
       setResult(data);
     } catch (err) {
       setError(err.message || 'Prediction failed.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await runVideoAnalysis(file);
   };
 
   const handleLoadSampleFeatures = () => {
@@ -85,53 +91,96 @@ export default function PredictPage({ metrics }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div className="card">
           <div className="card-title">
-            <span>Upload Exercise Video</span>
+            <span>{inputMode === 'camera' ? 'Live Camera Exercise Capture' : 'Upload Exercise Video'}</span>
             <span className="badge info">MediaPipe + ERP</span>
           </div>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div
-              className={`dropzone ${dragActive ? 'drag' : ''}`}
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragActive(false);
-                handleFile(e.dataTransfer.files?.[0]);
-              }}
+
+          <div className="nav-tabs" style={{ marginBottom: '1rem' }}>
+            <button
+              type="button"
+              className={`nav-btn ${inputMode === 'upload' ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--border)' }}
+              onClick={() => { setInputMode('upload'); setError(''); }}
             >
-              <Upload size={30} style={{ color: 'var(--accent)', marginBottom: '0.5rem' }} />
-              <div style={{ fontWeight: 600 }}>
-                {file ? file.name : 'Drop MP4 / MOV / WebM exercise clip here'}
+              <Upload size={15} /> Upload Video
+            </button>
+            <button
+              type="button"
+              className={`nav-btn ${inputMode === 'camera' ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--border)' }}
+              onClick={() => { setInputMode('camera'); setError(''); }}
+            >
+              <Video size={15} /> Live Camera
+            </button>
+          </div>
+
+          {inputMode === 'upload' ? (
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div
+                className={`dropzone ${dragActive ? 'drag' : ''}`}
+                onClick={() => fileRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  handleFile(e.dataTransfer.files?.[0]);
+                }}
+              >
+                <Upload size={30} style={{ color: 'var(--accent)', marginBottom: '0.5rem' }} />
+                <div style={{ fontWeight: 600 }}>
+                  {file ? file.name : 'Drop MP4 / MOV / WebM exercise clip here'}
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+                  {file ? `${(file.size / (1024 * 1024)).toFixed(2)} MB ready` : 'Supports front, side, and diagonal camera views'}
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".mp4,.mov,.avi,.mkv,.webm,video/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFile(e.target.files?.[0])}
+                />
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
-                {file ? `${(file.size / (1024 * 1024)).toFixed(2)} MB ready` : 'Supports front, side, and diagonal camera views'}
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '0.35rem' }}>
+                  Exercise Category (optional override)
+                </label>
+                <select className="select" value={exercise} onChange={(e) => setExercise(e.target.value)}>
+                  {EXERCISE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
               </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".mp4,.mov,.avi,.mkv,.webm,video/*"
-                style={{ display: 'none' }}
-                onChange={(e) => handleFile(e.target.files?.[0])}
+
+              <button className="btn btn-primary" type="submit" disabled={loading}>
+                {loading ? <Loader2 size={18} className="spin" /> : <Activity size={18} />}
+                {loading ? 'Extracting Pose & Analyzing ERP...' : 'Analyze Exercise Form'}
+              </button>
+            </form>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '0.35rem' }}>
+                  Exercise Category (optional override)
+                </label>
+                <select className="select" value={exercise} onChange={(e) => setExercise(e.target.value)}>
+                  {EXERCISE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+              <LiveCameraPanel
+                loading={loading}
+                onError={setError}
+                onAnalyzeClip={(clipFile) => {
+                  setFile(clipFile);
+                  runVideoAnalysis(clipFile);
+                }}
               />
             </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '0.35rem' }}>
-                Exercise Category (optional override)
-              </label>
-              <select className="select" value={exercise} onChange={(e) => setExercise(e.target.value)}>
-                {EXERCISE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <button className="btn btn-primary" type="submit" disabled={loading}>
-              {loading ? <Loader2 size={18} className="spin" /> : <Activity size={18} />}
-              {loading ? 'Extracting Pose & Analyzing ERP...' : 'Analyze Exercise Form'}
-            </button>
-          </form>
+          )}
 
           {error && <div className="alert-err">{error}</div>}
         </div>

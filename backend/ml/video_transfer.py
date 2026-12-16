@@ -91,15 +91,20 @@ class VideoTransferExtractor:
         """Lightweight single-backbone Swin3D-T feature extraction (1536 dims) for production inference."""
         x1n, y1n, x2n, y2n = person_bbox_from_landmarks(lm2d)
         cap = cv2.VideoCapture(str(video_path))
-        nf = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 60
-        target_idxs = set(np.linspace(0, max(nf - 1, 0), 32).round().astype(int).tolist())
-        max_ix = max(target_idxs) if target_idxs else 0
+        raw_nf = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if raw_nf > 0:
+            target_idxs = set(np.linspace(0, raw_nf - 1, 32).round().astype(int).tolist())
+            max_ix = max(target_idxs)
+        else:
+            # Handle WebM / live camera streams without a frame-count header
+            target_idxs = None
+            max_ix = 900
 
         crop_rgb = []
         fi = -1
         while cap.grab():
             fi += 1
-            if fi in target_idxs:
+            if target_idxs is None or fi in target_idxs:
                 ok, bgr = cap.retrieve()
                 if ok and bgr is not None:
                     h, w = bgr.shape[:2]
@@ -117,6 +122,9 @@ class VideoTransferExtractor:
                 break
         cap.release()
 
+        if len(crop_rgb) > 32:
+            pick = np.linspace(0, len(crop_rgb) - 1, 32).round().astype(int)
+            crop_rgb = [crop_rgb[i] for i in pick]
         while len(crop_rgb) < 32:
             crop_rgb.append(crop_rgb[-1] if crop_rgb else np.zeros((224, 224, 3), dtype=np.uint8))
 
@@ -131,7 +139,8 @@ class VideoTransferExtractor:
         """Return modality dict: R3D_MNet (2176), Crop_R2P1_Res34 (2048), Motion_R3D (1024), Swin3D_T (1536)."""
         x1n, y1n, x2n, y2n = person_bbox_from_landmarks(lm2d)
         cap = cv2.VideoCapture(str(video_path))
-        nf = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 60
+        raw_nf = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        nf = raw_nf if raw_nf > 0 else 180
         target_idxs = set(np.linspace(0, max(nf - 1, 0), 49).round().astype(int).tolist())
         max_ix = max(target_idxs) if target_idxs else 0
 

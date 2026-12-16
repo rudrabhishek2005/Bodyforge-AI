@@ -248,16 +248,20 @@ class BlazePoseExtractor:
         cap = cv2.VideoCapture(str(video_path))
         if not cap.isOpened():
             raise ValueError(f"Cannot open video: {video_path}")
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        if not np.isfinite(fps) or fps <= 0 or fps > 240:
-            fps = 30.0
+        raw_fps = cap.get(cv2.CAP_PROP_FPS)
+        use_pos_msec = (not np.isfinite(raw_fps)) or raw_fps <= 0 or raw_fps > 240
+        fps = 30.0 if use_pos_msec else float(raw_fps)
         times, lm2d_list, w3d_list = [], [], []
         sampled, frame_idx, next_ms, aspect = 0, -1, 0, 1.0
         prev_roi = None
         try:
             while cap.grab():
                 frame_idx += 1
-                t_ms = round(frame_idx * 1000 / fps)
+                pos_ms = cap.get(cv2.CAP_PROP_POS_MSEC) if use_pos_msec else -1.0
+                if use_pos_msec and np.isfinite(pos_ms) and pos_ms > 0:
+                    t_ms = round(float(pos_ms))
+                else:
+                    t_ms = round(frame_idx * 1000 / fps)
                 if t_ms < next_ms:
                     continue
                 next_ms = t_ms + max(1, sample_ms - round(500 / fps))
