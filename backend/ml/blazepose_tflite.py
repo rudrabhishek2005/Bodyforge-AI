@@ -273,6 +273,8 @@ class BlazePoseExtractor:
                 sampled += 1
                 ok, bgr = cap.retrieve()
                 if not ok or bgr is None:
+                    if sampled >= 5 and decoded == 0:
+                        break
                     continue
                 decoded += 1
                 h, w = bgr.shape[:2]

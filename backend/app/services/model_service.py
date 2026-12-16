@@ -162,15 +162,15 @@ class ModelService:
         da: np.ndarray,
         dd: np.ndarray,
         p_ml_bad: float,
+        feat_vec: np.ndarray | None = None,
         is_lateral_view: bool = False,
     ) -> tuple[float, list[str], float]:
-        """Compute view-invariant biomechanical form probability and fuse with ML score."""
+        """Compute view-invariant biomechanical faults, check domain OOD, and fuse with ML score."""
         pre_conf = compute_conference_analytics(ex_t, ex_arr, da, dd, rep_info, exercise, 1.0 - p_ml_bad)
         sub = pre_conf["biomech_subscores"]
         rom = float(rep_info["rom_deg"])
         asym = float(pre_conf["asymmetry_pct"])
         if is_lateral_view and exercise in ("push-up", "bodyweight-squat"):
-            # Rear limb occlusion inflates raw 3D bilateral difference in strict side views
             asym = min(asym, 15.0)
         sym = max(0.0, 100.0 - asym)
         erp = float(sub["erp_coordination"])
@@ -186,19 +186,33 @@ class ModelService:
         if erp < 42.0:
             faults.append(f"Low inter-joint ERP coordination ({erp:.0f}/100)")
         if exercise == "bodyweight-squat":
-            if asym > 35.0:
+            if asym > 32.0:
                 faults.append(f"High left/right squat asymmetry ({asym:.1f}%)")
             torso_p90 = float(np.nanpercentile(ex_arr[:, 3], 90) * 180.0) if np.isfinite(ex_arr[:, 3]).any() else 0.0
-            if torso_p90 > 48.0:
+            if torso_p90 > 42.0:
                 faults.append(f"Excessive forward torso lean ({torso_p90:.0f}°)")
+            valgus_p10 = float(np.nanpercentile(ex_arr[:, 8], 10)) if np.isfinite(ex_arr[:, 8]).any() else 1.0
+            if valgus_p10 < 0.72:
+                faults.append(f"Knee valgus inward collapse detected (ratio {valgus_p10:.2f})")
+            kt_p90 = float(np.nanpercentile(ex_arr[:, 5], 90)) if np.isfinite(ex_arr[:, 5]).any() else 0.0
+            if kt_p90 > 0.38:
+                faults.append("Excessive forward knee-over-toe travel")
         elif exercise == "push-up":
             off_med = float(np.nanmedian(ex_arr[:, 3])) if np.isfinite(ex_arr[:, 3]).any() else 0.0
-            if off_med > 0.22:
+            if off_med > 0.185:
                 faults.append(f"Hip sag or pike alignment break (offset {off_med:.2f})")
+            flare_med = float(np.nanmedian(ex_arr[:, 8])) if np.isfinite(ex_arr[:, 8]).any() else 1.0
+            if flare_med > 1.85:
+                faults.append(f"Wide elbow flare during push-up (ratio {flare_med:.2f})")
         elif exercise == "biceps-curl":
             sway_p90 = float(np.nanpercentile(ex_arr[:, 11], 90) * 180.0) if np.isfinite(ex_arr[:, 11]).any() else 0.0
-            if sway_p90 > 20.0:
+            if sway_p90 > 16.0:
                 faults.append(f"Excessive torso swing during curl ({sway_p90:.0f}°)")
+            ua = np.nanmax(ex_arr[:, [5, 6]], axis=1)
+            if np.isfinite(ua).any():
+                ua_p90 = float(np.nanpercentile(ua, 90) * 180.0)
+                if ua_p90 > 41.0:
+                    faults.append(f"Upper-arm elbow drift forward ({ua_p90:.0f}°)")
 
         rom_s = min(1.0, rom / target_rom)
         bio_good = float(
@@ -210,14 +224,28 @@ class ModelService:
         )
         bio_bad = 1.0 - bio_good
 
+        is_ood = False
+        if feat_vec is not None and exercise in self.form_bundles:
+            pipe = self.form_bundles[exercise].get("expert_pipelines", {}).get("Pose_LogisticRegression")
+            if pipe is not None and "sel" in pipe.named_steps:
+                xt = pipe.named_steps["sel"].transform(
+                    pipe.named_steps["scaler"].transform(
+                        pipe.named_steps["var"].transform(
+                            pipe.named_steps["imp"].transform(feat_vec.reshape(1, -1))
+                        )
+                    )
+                )[0]
+                ax = np.abs(xt)
+                is_ood = float(np.percentile(ax, 90)) > 1.50 or float(np.max(ax)) > 2.60
+
         if len(faults) >= 2:
             p_final_bad = float(max(0.78, bio_bad))
         elif len(faults) == 1:
-            p_final_bad = float(np.clip(0.35 * p_ml_bad + 0.65 * max(0.55, bio_bad), 0.50, 0.95))
+            p_final_bad = float(np.clip(0.35 * p_ml_bad + 0.65 * max(0.60, bio_bad), 0.56, 0.95))
+        elif is_ood:
+            p_final_bad = float(np.clip(0.28 * p_ml_bad + 0.72 * bio_bad, 0.02, 0.98))
         else:
-            # Weight real-world kinematics (70%) over Mendeley-specific lab priors (30%) so
-            # clean YouTube/webcam form is not falsely penalized by room/tempo differences.
-            p_final_bad = float(np.clip(0.30 * p_ml_bad + 0.70 * bio_bad, 0.02, 0.98))
+            p_final_bad = float(np.clip(0.72 * p_ml_bad + 0.28 * bio_bad, 0.02, 0.98))
 
         return p_final_bad, faults, asym
 
@@ -362,7 +390,7 @@ class ModelService:
         # Fuse ML probability with view-invariant biomechanical assessment
         raw_p_bad = float(probs[1])
         p_bad_final, bio_faults, adj_asym = self._assess_biomech_and_blend(
-            detected_ex, ex_arr, ex_t, rep_info, da, dd, raw_p_bad, is_lateral_view=is_lateral_view
+            detected_ex, ex_arr, ex_t, rep_info, da, dd, raw_p_bad, feat_vec=feat_vec, is_lateral_view=is_lateral_view
         )
         p_good_final = 1.0 - p_bad_final
 
