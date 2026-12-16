@@ -10,6 +10,7 @@ venv/
 # Frontend build & dependencies
 frontend/node_modules/
 frontend/dist/
+frontend/public/mediapipe/
 
 # Large raw datasets & training caches (active inference models are tracked for deployment)
 backend/ml/data/

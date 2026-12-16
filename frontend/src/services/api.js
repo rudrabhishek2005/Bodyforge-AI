@@ -48,3 +48,7 @@ export async function predictFeatures(exercise, features) {
 export function plotUrl(filename) {
   return `${API_BASE}/plots/${filename}`;
 }
+
+export function poseModelUrl() {
+  return `${API_BASE}/models/pose_landmarker_full.task`;
+}

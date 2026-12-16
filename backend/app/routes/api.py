@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from app.schemas.prediction import (
     FeaturePredictRequest,
@@ -35,6 +36,14 @@ def health_check() -> HealthResponse:
         loaded_exercises=list(model_service.form_bundles.keys()),
         device=str(model_service.device),
     )
+
+
+@router.get("/models/pose_landmarker_full.task", tags=["System"])
+def get_pose_landmarker_model():
+    pose_path = settings.pose_model_file
+    if not pose_path.exists():
+        raise HTTPException(status_code=404, detail="Pose landmarker model file not found.")
+    return FileResponse(str(pose_path), media_type="application/octet-stream", filename="pose_landmarker_full.task")
 
 
 @router.get("/metrics", response_model=MetricsResponse, tags=["Evaluation"])
