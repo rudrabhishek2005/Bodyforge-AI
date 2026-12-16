@@ -251,6 +251,11 @@ class BlazePoseExtractor:
         raw_fps = cap.get(cv2.CAP_PROP_FPS)
         use_pos_msec = (not np.isfinite(raw_fps)) or raw_fps <= 0 or raw_fps > 240
         fps = 30.0 if use_pos_msec else float(raw_fps)
+        raw_nf = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        if np.isfinite(raw_nf) and raw_nf > 0 and fps > 0:
+            est_dur_ms = (raw_nf / fps) * 1000.0
+            # Keep long random YouTube/phone clips fast (~<=300 sampled frames)
+            sample_ms = max(sample_ms, int(est_dur_ms / 300))
         times, lm2d_list, w3d_list = [], [], []
         sampled, decoded, frame_idx, next_ms, aspect = 0, 0, -1, 0, 1.0
         prev_roi = None
@@ -302,6 +307,12 @@ class BlazePoseExtractor:
         if not np.isfinite(avg_fps) or avg_fps <= 0 or avg_fps > 240:
             avg_fps = 30.0
         time_base = float(stream.time_base) if stream.time_base else (1.0 / avg_fps)
+        if stream.duration:
+            est_dur_ms = float(stream.duration) * time_base * 1000.0
+            sample_ms = max(sample_ms, int(est_dur_ms / 300))
+
+        rot_raw = str(stream.metadata.get("rotate", "0")).strip()
+        rot_deg = int(rot_raw) % 360 if rot_raw.lstrip("-").isdigit() else 0
 
         times, lm2d_list, w3d_list = [], [], []
         sampled, frame_idx, next_ms, aspect = 0, -1, 0, 1.0
@@ -318,6 +329,12 @@ class BlazePoseExtractor:
                 next_ms = t_ms + max(1, sample_ms - 10)
                 sampled += 1
                 rgb = frame.to_ndarray(format="rgb24")
+                if rot_deg == 90:
+                    rgb = cv2.rotate(rgb, cv2.ROTATE_90_CLOCKWISE)
+                elif rot_deg == 180:
+                    rgb = cv2.rotate(rgb, cv2.ROTATE_180)
+                elif rot_deg == 270:
+                    rgb = cv2.rotate(rgb, cv2.ROTATE_90_COUNTERCLOCKWISE)
                 h, w = rgb.shape[:2]
                 aspect = w / max(h, 1)
                 if max(h, w) > max_image:
