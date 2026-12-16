@@ -18,6 +18,7 @@ from ml.dl_models import BasePaperCNN1D, BiLSTMClassifier, ImprovedCNNBiLSTMAttn
 from ml.erp_features import (
     EXERCISES,
     EXERCISE_SIGNALS,
+    _joint_angle_nd,
     build_tabular_features,
     build_universal_sequence,
     compute_conference_analytics,
@@ -152,7 +153,7 @@ class ModelService:
         prob_map = {cls: round(float(p), 4) for cls, p in zip(classes, probs)}
         return classes[best_idx], round(float(probs[best_idx]), 4), prob_map
 
-    def _assess_biomech_and_threshold(
+    def _assess_biomech_and_blend(
         self,
         exercise: str,
         ex_arr: np.ndarray,
@@ -161,17 +162,23 @@ class ModelService:
         da: np.ndarray,
         dd: np.ndarray,
         p_ml_bad: float,
-    ) -> tuple[float, list[str], dict[str, Any]]:
-        """Evaluate view-invariant biomechanics, detect posture faults, and calibrate decision threshold."""
+        is_lateral_view: bool = False,
+    ) -> tuple[float, list[str], float]:
+        """Compute view-invariant biomechanical form probability and fuse with ML score."""
         pre_conf = compute_conference_analytics(ex_t, ex_arr, da, dd, rep_info, exercise, 1.0 - p_ml_bad)
         sub = pre_conf["biomech_subscores"]
         rom = float(rep_info["rom_deg"])
         asym = float(pre_conf["asymmetry_pct"])
+        if is_lateral_view and exercise in ("push-up", "bodyweight-squat"):
+            # Rear limb occlusion inflates raw 3D bilateral difference in strict side views
+            asym = min(asym, 15.0)
+        sym = max(0.0, 100.0 - asym)
         erp = float(sub["erp_coordination"])
+        smooth = float(sub["smoothness_index"])
         reps = int(rep_info["rep_count"])
 
-        min_rom = {"bodyweight-squat": 48.0, "push-up": 36.0, "biceps-curl": 48.0}.get(exercise, 45.0)
-        target_rom = {"bodyweight-squat": 85.0, "push-up": 60.0, "biceps-curl": 75.0}.get(exercise, 75.0)
+        min_rom = {"bodyweight-squat": 48.0, "push-up": 42.0, "biceps-curl": 48.0}.get(exercise, 45.0)
+        target_rom = {"bodyweight-squat": 85.0, "push-up": 65.0, "biceps-curl": 75.0}.get(exercise, 75.0)
 
         faults: list[str] = []
         if reps == 0 or rom < min_rom:
@@ -184,22 +191,35 @@ class ModelService:
             torso_p90 = float(np.nanpercentile(ex_arr[:, 3], 90) * 180.0) if np.isfinite(ex_arr[:, 3]).any() else 0.0
             if torso_p90 > 48.0:
                 faults.append(f"Excessive forward torso lean ({torso_p90:.0f}°)")
+        elif exercise == "push-up":
+            off_med = float(np.nanmedian(ex_arr[:, 3])) if np.isfinite(ex_arr[:, 3]).any() else 0.0
+            if off_med > 0.22:
+                faults.append(f"Hip sag or pike alignment break (offset {off_med:.2f})")
         elif exercise == "biceps-curl":
             sway_p90 = float(np.nanpercentile(ex_arr[:, 11], 90) * 180.0) if np.isfinite(ex_arr[:, 11]).any() else 0.0
             if sway_p90 > 20.0:
                 faults.append(f"Excessive torso swing during curl ({sway_p90:.0f}°)")
 
-        base_thr = {"bodyweight-squat": 0.58, "push-up": 0.54, "biceps-curl": 0.58}.get(exercise, 0.56)
-        strong_kin = len(faults) == 0 and reps >= 1 and rom >= target_rom * 0.85 and erp >= 65.0
+        rom_s = min(1.0, rom / target_rom)
+        bio_good = float(
+            np.clip(
+                0.42 * rom_s + 0.28 * (erp / 100.0) + 0.18 * (sym / 100.0) + 0.12 * (smooth / 100.0) - 0.24 * len(faults),
+                0.0,
+                1.0,
+            )
+        )
+        bio_bad = 1.0 - bio_good
+
         if len(faults) >= 2:
-            eff_thr = 0.0
+            p_final_bad = float(max(0.78, bio_bad))
         elif len(faults) == 1:
-            eff_thr = 0.44
-        elif strong_kin:
-            eff_thr = base_thr + 0.05
+            p_final_bad = float(np.clip(0.35 * p_ml_bad + 0.65 * max(0.55, bio_bad), 0.50, 0.95))
         else:
-            eff_thr = base_thr
-        return eff_thr, faults, pre_conf
+            # Weight real-world kinematics (70%) over Mendeley-specific lab priors (30%) so
+            # clean YouTube/webcam form is not falsely penalized by room/tempo differences.
+            p_final_bad = float(np.clip(0.30 * p_ml_bad + 0.70 * bio_bad, 0.02, 0.98))
+
+        return p_final_bad, faults, asym
 
     def _generate_feedback(
         self,
@@ -245,18 +265,33 @@ class ModelService:
         else:
             detected_ex, ex_conf, ex_probs = self._predict_exercise(univ_seq)
 
-        # Extract exercise-specific frame trajectories
-        ex_rows, ex_times = [], []
+        # Extract exercise-specific frame trajectories + 2D sagittal fallback for lateral views
+        ex_rows, ex_times, side_e2 = [], [], []
         for i in range(len(lm2d)):
             vec = extract_exercise_frame(lm2d[i], aspect=aspect, exercise=detected_ex, world_3d=w3d[i])
             if vec is not None:
                 ex_rows.append(vec)
                 ex_times.append(t[i])
+                if detected_ex == "bodyweight-squat":
+                    vl = float(np.mean(lm2d[i, [23, 25, 27], 3]))
+                    vr = float(np.mean(lm2d[i, [24, 26, 28], 3]))
+                    ids = [23, 25, 27] if vl >= vr else [24, 26, 28]
+                else:
+                    vl = float(np.mean(lm2d[i, [11, 13, 15], 3]))
+                    vr = float(np.mean(lm2d[i, [12, 14, 16], 3]))
+                    ids = [11, 13, 15] if vl >= vr else [12, 14, 16]
+                a2 = lm2d[i, ids[0], :2] * np.array([aspect, 1.0])
+                b2 = lm2d[i, ids[1], :2] * np.array([aspect, 1.0])
+                c2 = lm2d[i, ids[2], :2] * np.array([aspect, 1.0])
+                side_e2.append(_joint_angle_nd(a2, b2, c2))
         if len(ex_rows) < 6:
             raise ValueError(f"Too few valid pose frames for {detected_ex} ({len(ex_rows)} frames).")
 
         ex_arr = np.vstack(ex_rows)
         ex_t = np.asarray(ex_times, dtype=np.float64)
+        e2_arr = np.asarray(side_e2, dtype=np.float64)
+        sh_dx = float(np.median(np.abs(lm2d[:, 11, 0] - lm2d[:, 12, 0]) * aspect))
+        is_lateral_view = sh_dx < 0.16
         feat_vec, feat_names = build_tabular_features(
             ex_t, ex_arr, univ_seq, detected_ex, landmarks_2d=lm2d, world_3d=w3d
         )
@@ -310,6 +345,11 @@ class ModelService:
             probs = bundle["pipeline"].predict_proba(feat_vec.reshape(1, -1))[0]
         primary_idx = 2 if detected_ex == "biceps-curl" else 0
         rep_info = count_repetitions(ex_t, ex_arr[:, primary_idx], detected_ex)
+        rep_info_2d = count_repetitions(ex_t, e2_arr, detected_ex)
+        if is_lateral_view and rep_info_2d["rom_deg"] > rep_info["rom_deg"] * 1.35 and rep_info_2d["rom_deg"] >= 40.0:
+            rep_info = rep_info_2d
+        if rep_info["rep_count"] == 0 and rep_info["rom_deg"] >= 50.0:
+            rep_info["rep_count"] = 1
 
         # ERP series for plotting
         if detected_ex == "bodyweight-squat":
@@ -319,24 +359,17 @@ class ModelService:
         else:
             da, dd = compute_erp_pair(ex_arr[:, 0], ex_arr[:, 5], ex_t)
 
-        # Fuse ML probability with calibrated, view-invariant biomechanical assessment
+        # Fuse ML probability with view-invariant biomechanical assessment
         raw_p_bad = float(probs[1])
-        eff_thr, bio_faults, _ = self._assess_biomech_and_threshold(
-            detected_ex, ex_arr, ex_t, rep_info, da, dd, raw_p_bad
+        p_bad_final, bio_faults, adj_asym = self._assess_biomech_and_blend(
+            detected_ex, ex_arr, ex_t, rep_info, da, dd, raw_p_bad, is_lateral_view=is_lateral_view
         )
-        if eff_thr <= 0.0:
-            p_bad_cal = float(max(0.75, raw_p_bad))
-        elif raw_p_bad < eff_thr:
-            p_bad_cal = 0.5 * (raw_p_bad / eff_thr)
-        else:
-            p_bad_cal = 0.5 + 0.5 * ((raw_p_bad - eff_thr) / max(1.0 - eff_thr, 1e-6))
-        p_bad_cal = float(np.clip(p_bad_cal, 0.0, 1.0))
-        p_good_cal = 1.0 - p_bad_cal
+        p_good_final = 1.0 - p_bad_final
 
-        pred_idx = 1 if p_bad_cal >= 0.5 else 0
+        pred_idx = 1 if p_bad_final >= 0.5 else 0
         form_label = "good" if pred_idx == 0 else "incorrect"
-        form_conf = round(p_good_cal if pred_idx == 0 else p_bad_cal, 4)
-        form_probs = {"good": round(p_good_cal, 4), "incorrect": round(p_bad_cal, 4)}
+        form_conf = round(p_good_final if pred_idx == 0 else p_bad_final, 4)
+        form_probs = {"good": round(p_good_final, 4), "incorrect": round(p_bad_final, 4)}
 
         erp_series = [
             {"t": round(float(ti), 2), "delta_angle": round(float(a), 3), "delta_distance": round(float(d), 3)}
@@ -344,8 +377,11 @@ class ModelService:
         ]
 
         conf_stats = compute_conference_analytics(
-            ex_t, ex_arr, da, dd, rep_info, detected_ex, p_good_cal
+            ex_t, ex_arr, da, dd, rep_info, detected_ex, p_good_final
         )
+        if is_lateral_view and detected_ex in ("push-up", "bodyweight-squat"):
+            conf_stats["asymmetry_pct"] = round(adj_asym, 1)
+            conf_stats["biomech_subscores"]["symmetry_index"] = round(max(0.0, 100.0 - adj_asym), 1)
 
         # Top feature attributions from saved model importances
         importances = bundle.get("feature_importances", [])

@@ -811,11 +811,15 @@ def compute_conference_analytics(
     asym_pct = round(float(np.clip((asym_deg / max(rep_info["rom_deg"], 20.0)) * 100.0, 0.0, 100.0)), 1)
     sym_score = round(float(max(0.0, 100.0 - asym_pct)), 1)
 
-    # 5. Subscore D: Dimensionless Jerk Smoothness Index
+    # 5. Subscore D: Dimensionless Jerk Smoothness Index (normalized by per-rep duration)
     dur_tot = max(float(t_safe[-1] - t_safe[0]), 0.5)
+    rep_dur_ref = float(rep_info.get("avg_rep_duration_s") or 0.0)
+    if rep_dur_ref <= 0.2:
+        rep_dur_ref = min(dur_tot, 2.5)
+    ref_dur = float(np.clip(rep_dur_ref, 0.8, 3.0))
     v_peak = max(float(np.percentile(np.abs(vel), 95)), 1e-3)
-    dim_jerk = float(np.sqrt(np.mean(jerk ** 2)) * (dur_tot ** 2) / v_peak)
-    smooth_score = round(float(np.clip(100.0 - 12.0 * np.log1p(dim_jerk), 10.0, 100.0)), 1)
+    dim_jerk = float(np.sqrt(np.mean(jerk ** 2)) * (ref_dur ** 2) / v_peak)
+    smooth_score = round(float(np.clip(100.0 - 11.0 * np.log1p(dim_jerk), 15.0, 100.0)), 1)
 
     # 6. Per-Repetition Segmentation Table + Fatigue Drift
     valleys = rep_info.get("valley_indices", [])
