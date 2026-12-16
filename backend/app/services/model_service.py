@@ -152,14 +152,71 @@ class ModelService:
         prob_map = {cls: round(float(p), 4) for cls, p in zip(classes, probs)}
         return classes[best_idx], round(float(probs[best_idx]), 4), prob_map
 
+    def _assess_biomech_and_threshold(
+        self,
+        exercise: str,
+        ex_arr: np.ndarray,
+        ex_t: np.ndarray,
+        rep_info: dict[str, Any],
+        da: np.ndarray,
+        dd: np.ndarray,
+        p_ml_bad: float,
+    ) -> tuple[float, list[str], dict[str, Any]]:
+        """Evaluate view-invariant biomechanics, detect posture faults, and calibrate decision threshold."""
+        pre_conf = compute_conference_analytics(ex_t, ex_arr, da, dd, rep_info, exercise, 1.0 - p_ml_bad)
+        sub = pre_conf["biomech_subscores"]
+        rom = float(rep_info["rom_deg"])
+        asym = float(pre_conf["asymmetry_pct"])
+        erp = float(sub["erp_coordination"])
+        reps = int(rep_info["rep_count"])
+
+        min_rom = {"bodyweight-squat": 48.0, "push-up": 36.0, "biceps-curl": 48.0}.get(exercise, 45.0)
+        target_rom = {"bodyweight-squat": 85.0, "push-up": 60.0, "biceps-curl": 75.0}.get(exercise, 75.0)
+
+        faults: list[str] = []
+        if reps == 0 or rom < min_rom:
+            faults.append(f"Limited range of motion ({rom:.0f}°; aim for at least {min_rom:.0f}°)")
+        if erp < 42.0:
+            faults.append(f"Low inter-joint ERP coordination ({erp:.0f}/100)")
+        if exercise == "bodyweight-squat":
+            if asym > 35.0:
+                faults.append(f"High left/right squat asymmetry ({asym:.1f}%)")
+            torso_p90 = float(np.nanpercentile(ex_arr[:, 3], 90) * 180.0) if np.isfinite(ex_arr[:, 3]).any() else 0.0
+            if torso_p90 > 48.0:
+                faults.append(f"Excessive forward torso lean ({torso_p90:.0f}°)")
+        elif exercise == "biceps-curl":
+            sway_p90 = float(np.nanpercentile(ex_arr[:, 11], 90) * 180.0) if np.isfinite(ex_arr[:, 11]).any() else 0.0
+            if sway_p90 > 20.0:
+                faults.append(f"Excessive torso swing during curl ({sway_p90:.0f}°)")
+
+        base_thr = {"bodyweight-squat": 0.58, "push-up": 0.54, "biceps-curl": 0.58}.get(exercise, 0.56)
+        strong_kin = len(faults) == 0 and reps >= 1 and rom >= target_rom * 0.85 and erp >= 65.0
+        if len(faults) >= 2:
+            eff_thr = 0.0
+        elif len(faults) == 1:
+            eff_thr = 0.44
+        elif strong_kin:
+            eff_thr = base_thr + 0.05
+        else:
+            eff_thr = base_thr
+        return eff_thr, faults, pre_conf
+
     def _generate_feedback(
-        self, exercise: str, form_label: str, rep_info: dict[str, Any], top_attrs: list[dict[str, Any]]
+        self,
+        exercise: str,
+        form_label: str,
+        rep_info: dict[str, Any],
+        top_attrs: list[dict[str, Any]],
+        bio_faults: list[str] | None = None,
     ) -> list[str]:
         tips: list[str] = []
         if form_label == "good":
             tips.append(f"Good {exercise.replace('-', ' ')} mechanics detected with stable joint coordination.")
         else:
             tips.append(f"Form deviations detected during {exercise.replace('-', ' ')}; review highlighted joint signals.")
+        if bio_faults:
+            for fault in bio_faults:
+                tips.append(f"Biomechanical alert: {fault}.")
         if rep_info["rep_count"] == 0:
             tips.append("No full repetition cycle detected; try capturing at least 1-2 complete reps.")
         else:
@@ -236,26 +293,21 @@ class ModelService:
             ex_seq = np.column_stack([np.interp(g_dst, g_src, seq_raw[:, c_i]) for c_i in range(seq_raw.shape[1])]).astype(np.float32)
             p_dl = predict_torch_proba(self.form_dl_bundles[detected_ex], ex_seq[np.newaxis, :, :])[0]
 
-            w = bundle.get("weights", {"pose": 0.50, "dl": 0.25, "swin": 0.25})
+            w = bundle.get("weights", {"pose": 0.58, "dl": 0.32, "swin": 0.10})
             use_swin = (not settings.DISABLE_VIDEO_TRANSFER) and ("Transfer_Swin3D_T" in expert_pipes)
             if use_swin:
                 if self.transfer_extractor is None:
                     self.transfer_extractor = VideoTransferExtractor(self.device, lazy=True)
                 swin_feat = self.transfer_extractor.extract_swin_only(video_path, lm2d)
                 p_swin = expert_pipes["Transfer_Swin3D_T"].predict_proba(swin_feat.reshape(1, -1))[0]
-                probs = w["pose"] * p_pose + w["dl"] * p_dl + w["swin"] * p_swin
+                # Keep pose+ERP dominant (90%) so unseen webcam/room backgrounds do not trigger false negatives
+                probs = 0.58 * p_pose + 0.32 * p_dl + 0.10 * p_swin
             else:
-                wp, wd = float(w.get("pose", 0.50)), float(w.get("dl", 0.25))
+                wp, wd = float(w.get("pose", 0.58)), float(w.get("dl", 0.32))
                 denom = max(wp + wd, 1e-6)
                 probs = (wp / denom) * p_pose + (wd / denom) * p_dl
         else:
             probs = bundle["pipeline"].predict_proba(feat_vec.reshape(1, -1))[0]
-        thr = float(bundle.get("threshold", 0.50))
-        pred_idx = 1 if float(probs[1]) >= thr else 0
-        form_label = "good" if pred_idx == 0 else "incorrect"
-        form_conf = round(float(probs[pred_idx]), 4)
-        form_probs = {"good": round(float(probs[0]), 4), "incorrect": round(float(probs[1]), 4)}
-
         primary_idx = 2 if detected_ex == "biceps-curl" else 0
         rep_info = count_repetitions(ex_t, ex_arr[:, primary_idx], detected_ex)
 
@@ -267,13 +319,32 @@ class ModelService:
         else:
             da, dd = compute_erp_pair(ex_arr[:, 0], ex_arr[:, 5], ex_t)
 
+        # Fuse ML probability with calibrated, view-invariant biomechanical assessment
+        raw_p_bad = float(probs[1])
+        eff_thr, bio_faults, _ = self._assess_biomech_and_threshold(
+            detected_ex, ex_arr, ex_t, rep_info, da, dd, raw_p_bad
+        )
+        if eff_thr <= 0.0:
+            p_bad_cal = float(max(0.75, raw_p_bad))
+        elif raw_p_bad < eff_thr:
+            p_bad_cal = 0.5 * (raw_p_bad / eff_thr)
+        else:
+            p_bad_cal = 0.5 + 0.5 * ((raw_p_bad - eff_thr) / max(1.0 - eff_thr, 1e-6))
+        p_bad_cal = float(np.clip(p_bad_cal, 0.0, 1.0))
+        p_good_cal = 1.0 - p_bad_cal
+
+        pred_idx = 1 if p_bad_cal >= 0.5 else 0
+        form_label = "good" if pred_idx == 0 else "incorrect"
+        form_conf = round(p_good_cal if pred_idx == 0 else p_bad_cal, 4)
+        form_probs = {"good": round(p_good_cal, 4), "incorrect": round(p_bad_cal, 4)}
+
         erp_series = [
             {"t": round(float(ti), 2), "delta_angle": round(float(a), 3), "delta_distance": round(float(d), 3)}
             for ti, a, d in zip(ex_t, da, dd)
         ]
 
         conf_stats = compute_conference_analytics(
-            ex_t, ex_arr, da, dd, rep_info, detected_ex, float(probs[0])
+            ex_t, ex_arr, da, dd, rep_info, detected_ex, p_good_cal
         )
 
         # Top feature attributions from saved model importances
@@ -313,7 +384,7 @@ class ModelService:
             "phase_portrait": conf_stats["phase_portrait"],
             "rep_breakdown": conf_stats["rep_breakdown"],
             "top_explanations": top_attrs,
-            "feedback": self._generate_feedback(detected_ex, form_label, rep_info, top_attrs),
+            "feedback": self._generate_feedback(detected_ex, form_label, rep_info, top_attrs, bio_faults),
             "inference_ms": elapsed_ms,
         }
 
