@@ -122,6 +122,36 @@ class VideoTransferExtractor:
                 break
         cap.release()
 
+        if len(crop_rgb) == 0:
+            try:
+                import av
+
+                container = av.open(str(video_path))
+                stream = container.streams.video[0]
+                stream.thread_type = "AUTO"
+                total = int(stream.frames or 0)
+                step = max(1, total // 32) if total > 32 else 1
+                for idx, frame in enumerate(container.decode(stream)):
+                    if idx % step != 0:
+                        continue
+                    rgb = frame.to_ndarray(format="rgb24")
+                    h, w = rgb.shape[:2]
+                    px1, py1 = max(0, int(x1n * w)), max(0, int(y1n * h))
+                    px2, py2 = min(w, max(px1 + 16, int(x2n * w))), min(h, max(py1 + 16, int(y2n * h)))
+                    c = rgb[py1:py2, px1:px2]
+                    ch, cw = c.shape[:2]
+                    sd = max(ch, cw)
+                    sq = cv2.copyMakeBorder(
+                        c, (sd - ch) // 2, sd - ch - (sd - ch) // 2,
+                        (sd - cw) // 2, sd - cw - (sd - cw) // 2, cv2.BORDER_CONSTANT,
+                    )
+                    crop_rgb.append(cv2.resize(sq, (224, 224)))
+                    if len(crop_rgb) >= 64:
+                        break
+                container.close()
+            except Exception:
+                pass
+
         if len(crop_rgb) > 32:
             pick = np.linspace(0, len(crop_rgb) - 1, 32).round().astype(int)
             crop_rgb = [crop_rgb[i] for i in pick]

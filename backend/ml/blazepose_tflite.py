@@ -252,7 +252,7 @@ class BlazePoseExtractor:
         use_pos_msec = (not np.isfinite(raw_fps)) or raw_fps <= 0 or raw_fps > 240
         fps = 30.0 if use_pos_msec else float(raw_fps)
         times, lm2d_list, w3d_list = [], [], []
-        sampled, frame_idx, next_ms, aspect = 0, -1, 0, 1.0
+        sampled, decoded, frame_idx, next_ms, aspect = 0, 0, -1, 0, 1.0
         prev_roi = None
         try:
             while cap.grab():
@@ -269,6 +269,7 @@ class BlazePoseExtractor:
                 ok, bgr = cap.retrieve()
                 if not ok or bgr is None:
                     continue
+                decoded += 1
                 h, w = bgr.shape[:2]
                 aspect = w / max(h, 1)
                 if max(h, w) > max_image:
@@ -282,6 +283,53 @@ class BlazePoseExtractor:
                     w3d_list.append(w3d)
         finally:
             cap.release()
+        if decoded == 0:
+            # Fallback to PyAV when OpenCV lacks software codec (e.g. YouTube AV1 / HEVC)
+            return self._extract_with_pyav(video_path, sample_ms=sample_ms, max_image=max_image)
+        if not times:
+            return np.empty(0), np.empty((0, 33, 4), np.float32), np.empty((0, 33, 3), np.float32), float(aspect), sampled
+        return np.asarray(times, np.float64), np.stack(lm2d_list), np.stack(w3d_list), float(aspect), sampled
+
+    def _extract_with_pyav(
+        self, video_path: Path, sample_ms: int, max_image: int
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, int]:
+        import av
+
+        container = av.open(str(video_path))
+        stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
+        avg_fps = float(stream.average_rate) if stream.average_rate else 30.0
+        if not np.isfinite(avg_fps) or avg_fps <= 0 or avg_fps > 240:
+            avg_fps = 30.0
+        time_base = float(stream.time_base) if stream.time_base else (1.0 / avg_fps)
+
+        times, lm2d_list, w3d_list = [], [], []
+        sampled, frame_idx, next_ms, aspect = 0, -1, 0, 1.0
+        prev_roi = None
+        try:
+            for frame in container.decode(stream):
+                frame_idx += 1
+                if frame.pts is not None:
+                    t_ms = round(float(frame.pts) * time_base * 1000.0)
+                else:
+                    t_ms = round(frame_idx * 1000.0 / avg_fps)
+                if t_ms < next_ms:
+                    continue
+                next_ms = t_ms + max(1, sample_ms - 10)
+                sampled += 1
+                rgb = frame.to_ndarray(format="rgb24")
+                h, w = rgb.shape[:2]
+                aspect = w / max(h, 1)
+                if max(h, w) > max_image:
+                    sc = max_image / max(h, w)
+                    rgb = cv2.resize(rgb, (max(1, round(w * sc)), max(1, round(h * sc))), interpolation=cv2.INTER_AREA)
+                lm2d, w3d, prev_roi = self._run_landmarks_on_frame(rgb, prev_roi=prev_roi)
+                if lm2d is not None:
+                    times.append(t_ms / 1000.0)
+                    lm2d_list.append(lm2d)
+                    w3d_list.append(w3d)
+        finally:
+            container.close()
         if not times:
             return np.empty(0), np.empty((0, 33, 4), np.float32), np.empty((0, 33, 3), np.float32), float(aspect), sampled
         return np.asarray(times, np.float64), np.stack(lm2d_list), np.stack(w3d_list), float(aspect), sampled
